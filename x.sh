@@ -61,7 +61,7 @@ preflight() {
         log "${RED}Missing required tools:${RESET} ${missing[*]}"
         exit 1
     fi
-    for tool in httpx subfinder amass waybackurls gauplus kxss dalfox notify; do
+    for tool in httpx subfinder amass waybackurls gauplus dalfox notify; do
         have "$tool" || log "${YELLOW}(optional) not found:${RESET} $tool"
     done
 }
@@ -111,16 +111,6 @@ collect_urls() {
     done < "$urls" | sed -E 's/[[:space:]#].*$//' | awk '!seen[$0]++' | sort -u -o "$urls"
 
     grep -E '[?&][^=[:space:]&]+=' "$urls" | sort -u -o "$WORKDIR/param-urls.txt" || : > "$WORKDIR/param-urls.txt"
-}
-
-run_kxss() {
-    local input="$WORKDIR/param-urls.txt" output="$VULNS/kxss.txt"
-    : > "$output"
-    [ -s "$input" ] || return 0
-    if have kxss; then
-        kxss < "$input" 2>/dev/null | awk '/https?:\/\//{print}' | sort -u > "$output" || true
-        notify_hit "$output" "Possible reflection (kxss)"
-    fi
 }
 
 run_dalfox() {
@@ -184,7 +174,6 @@ write_summary() {
         echo "Alive hosts: $(wc -l < "$WORKDIR/alive.txt")"
         echo "URLs: $(wc -l < "$WORKDIR/urls.txt")"
         echo "Parameter URLs: $(wc -l < "$WORKDIR/param-urls.txt")"
-        echo "kxss findings: $(wc -l < "$VULNS/kxss.txt")"
         echo "Dalfox findings: $(wc -l < "$VULNS/dalfox.txt")"
         echo "Reflected candidates: $(wc -l < "$VULNS/reflected-xss.txt")"
     } | tee "$WORKDIR/summary.txt"
@@ -198,7 +187,6 @@ scan_domain() {
 
     collect_subdomains
     collect_urls
-    run_kxss
     run_dalfox
     test_reflections
     write_summary
