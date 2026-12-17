@@ -82,7 +82,6 @@ collect_urls() {
     local urls="$WORKDIR/urls.txt"
 
     : > "$urls"
-
     [ -s "$subdomains" ] || return 0
 
     if have httpx; then
@@ -107,6 +106,21 @@ collect_urls() {
 
     grep -E '[?&][^=[:space:]&]+=' "$urls" |
         sort -u -o "$WORKDIR/param-urls.txt" || : > "$WORKDIR/param-urls.txt"
+}
+
+run_kxss() {
+    local input="$WORKDIR/param-urls.txt"
+    local output="$VULNS/kxss.txt"
+
+    : > "$output"
+    [ -s "$input" ] || return 0
+
+    if have kxss; then
+        kxss < "$input" 2>/dev/null |
+            awk '/https?:\/\//{print}' |
+            sort -u > "$output" || true
+        notify_finding "$output"
+    fi
 }
 
 run_dalfox() {
@@ -177,6 +191,7 @@ write_summary() {
         echo "Subdomains: $(wc -l < "$WORKDIR/subdomains.txt")"
         echo "URLs: $(wc -l < "$WORKDIR/urls.txt")"
         echo "Parameter URLs: $(wc -l < "$WORKDIR/param-urls.txt")"
+        echo "KXSS findings: $(wc -l < "$VULNS/kxss.txt")"
         echo "Dalfox findings: $(wc -l < "$VULNS/dalfox.txt")"
         echo "Reflected candidates: $(wc -l < "$VULNS/reflected-xss.txt")"
     } | tee "$WORKDIR/summary.txt"
@@ -192,12 +207,14 @@ scan_domain() {
 
     : > "$WORKDIR/subdomains.txt"
     : > "$WORKDIR/param-urls.txt"
+    : > "$VULNS/kxss.txt"
     : > "$VULNS/dalfox.txt"
     : > "$VULNS/reflected-xss.txt"
 
     echo "Scanning $DOMAIN"
     collect_subdomains
     collect_urls
+    run_kxss
     run_dalfox
     test_reflections
     write_summary
