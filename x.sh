@@ -42,8 +42,8 @@ normalize_domain() {
     value="${value%%/*}"
     value="${value%%:*}"
     value="${value%.}"
-    value="${value#*.}" # remove a leading wildcard
-    printf '%s\n' "$value" | tr '[:upper:]' '[:lower:]' | sed 's/[[:space:]\*]//g'
+    value="${value#\*.}" # remove a leading wildcard
+    printf '%s\n' "$value" | tr '[:upper:]' '[:lower:]' | sed 's/[[:space:]]//g'
 }
 
 in_scope() {
@@ -141,7 +141,7 @@ test_reflections() {
     local payload url candidate body
     local -a payloads=(
         '"><script>confirm(25)</script>'
-        '"><img src=x onerror=confirm(25)> '
+        '"><img src=x onerror=confirm(25)>'
         '"><svg/onload=confirm(25)>'
     )
 
@@ -150,8 +150,8 @@ test_reflections() {
             while IFS= read -r candidate; do
                 body="$(mktemp)"
                 if curl -fsSL --max-time 12 --path-as-is --insecure "$candidate" > "$body" 2>/dev/null &&
-                    grep -Fq "${payload% }" "$body"; then
-                    printf '%s | %s\n' "$candidate" "${payload% }" >> "$output"
+                    grep -Fq "$payload" "$body"; then
+                    printf '%s | %s\n' "$candidate" "$payload" >> "$output"
                 fi
                 rm -f "$body"
             done < <(python3 - "$url" "$payload" <<'PY'
